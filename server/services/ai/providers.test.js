@@ -1,8 +1,16 @@
+
 import { describe, it, expect } from 'vitest'
-import { AI_PROVIDERS, publicCatalog, isSupportedModel, validateApiKeyFormat, createLanguageModel } from './providers.js'
+import {
+  AI_PROVIDERS,
+  publicCatalog,
+  isSupportedModel,
+  validateApiKeyFormat,
+  createLanguageModel
+} from './providers.js'
 
 const KEYS = {
   gemini: 'AIza' + 'a'.repeat(35),
+  geminiAQ: 'AQ.' + 'a'.repeat(50),
   openai: 'sk-proj-' + 'b'.repeat(30),
   grok: 'xai-' + 'c'.repeat(30),
   claude: 'sk-ant-api03-' + 'd'.repeat(30),
@@ -11,12 +19,17 @@ const KEYS = {
 describe('AI provider catalog', () => {
   it('supports Gemini, OpenAI, Grok and Claude, each with models', () => {
     expect(Object.keys(AI_PROVIDERS)).toEqual(['gemini', 'openai', 'grok', 'claude'])
-    for (const p of Object.values(AI_PROVIDERS)) expect(p.models.length).toBeGreaterThan(0)
+
+    for (const p of Object.values(AI_PROVIDERS)) {
+      expect(p.models.length).toBeGreaterThan(0)
+    }
   })
 
   it('exposes no key patterns or factories to clients', () => {
     for (const p of publicCatalog()) {
-      expect(Object.keys(p).sort()).toEqual(['id', 'keyPrefix', 'keysUrl', 'models', 'name'])
+      expect(Object.keys(p).sort()).toEqual([
+        'id', 'keyPrefix', 'keysUrl', 'models', 'name'
+      ])
     }
   })
 
@@ -26,11 +39,31 @@ describe('AI provider catalog', () => {
     expect(isSupportedModel('nope', 'x')).toBe(false)
   })
 
+  it('accepts both old and new Gemini API key formats', () => {
+    expect(validateApiKeyFormat('gemini', KEYS.gemini)).toBe('')
+    expect(validateApiKeyFormat('gemini', KEYS.geminiAQ)).toBe('')
+  })
+
   it('validates key formats with specific, non-echoing messages', () => {
-    for (const [id, key] of Object.entries(KEYS)) expect(validateApiKeyFormat(id, key)).toBe('')
-    expect(validateApiKeyFormat('openai', KEYS.claude)).toMatch(/looks like a Claude key/)
+    // Valid formats
+    expect(validateApiKeyFormat('gemini', KEYS.gemini)).toBe('')
+    expect(validateApiKeyFormat('gemini', KEYS.geminiAQ)).toBe('')
+    expect(validateApiKeyFormat('openai', KEYS.openai)).toBe('')
+    expect(validateApiKeyFormat('grok', KEYS.grok)).toBe('')
+    expect(validateApiKeyFormat('claude', KEYS.claude)).toBe('')
+
+    // Invalid Gemini key lengths
+    expect(validateApiKeyFormat('gemini', 'AIza' + 'a'.repeat(39))).not.toBe('')
+    expect(validateApiKeyFormat('gemini', 'AQ.' + 'a'.repeat(39))).not.toBe('')
+
+    // Provider mismatch
+    expect(validateApiKeyFormat('openai', KEYS.claude))
+      .toMatch(/looks like a Claude key/)
+
+    // Non-echoing error message
     const msg = validateApiKeyFormat('gemini', 'not-a-key-123')
-    expect(msg).toMatch(/start with "AIza"/)
+
+    expect(msg).toMatch(/start with "AIza" or "AQ\."/)
     expect(msg).not.toContain('not-a-key-123')
   })
 
@@ -39,7 +72,8 @@ describe('AI provider catalog', () => {
       const model = createLanguageModel(id, p.models[0].id, KEYS[id])
       expect(model.modelId).toBe(p.models[0].id)
     }
-    // No key → refuse instead of letting the SDK fall back to a server env var.
+
+    // No key → refuse instead of falling back to a server environment variable.
     expect(() => createLanguageModel('openai', 'gpt-5.5', '')).toThrow()
     expect(() => createLanguageModel('openai', 'not-a-model', KEYS.openai)).toThrow()
   })

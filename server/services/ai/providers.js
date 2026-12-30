@@ -13,17 +13,17 @@ import { createXai } from '@ai-sdk/xai';
  */
 export const AI_PROVIDERS = {
     gemini: {
-        name: 'Gemini',
-        createProvider: createGoogle,
-        keyPrefix: 'AIza',
-        keyPattern: /^AIza[0-9A-Za-z_-]{35}$/,
-        keysUrl: 'https://aistudio.google.com/app/apikey',
-        models: [
-            { id: 'gemini-pro-latest', name: 'Gemini Pro (latest)' },
-            { id: 'gemini-flash-latest', name: 'Gemini Flash (latest)' },
-            { id: 'gemini-flash-lite-latest', name: 'Gemini Flash-Lite (latest)' },
-        ],
-    },
+    name: 'Gemini',
+    createProvider: createGoogle,
+    keyPrefix: ['AIza', 'AQ.'],
+    keyPattern: /^(?:AIza[0-9A-Za-z_-]{35}|AQ\.[0-9A-Za-z_-]{50})$/,
+    keysUrl: 'https://aistudio.google.com/app/apikey',
+    models: [
+        { id: 'gemini-pro-latest', name: 'Gemini Pro (latest)' },
+        { id: 'gemini-flash-latest', name: 'Gemini Flash (latest)' },
+        { id: 'gemini-flash-lite-latest', name: 'Gemini Flash-Lite (latest)' },
+    ],
+},
     openai: {
         name: 'OpenAI',
         createProvider: createOpenAI,
@@ -80,7 +80,11 @@ export const validateApiKeyFormat = (providerId, key) => {
     // Pasted a key from a different provider? Say which, instead of a generic error.
     const other = Object.values(AI_PROVIDERS).find(p => p !== provider && p.keyPattern.test(key));
     if (other) return `This looks like a ${other.name} key. Switch the provider to ${other.name}, or paste your ${provider.name} key.`;
-    return `That doesn't look like a ${provider.name} key — they start with "${provider.keyPrefix}".`;
+    const prefixes = Array.isArray(provider.keyPrefix)
+    ? provider.keyPrefix.map(p => `"${p}"`).join(' or ')
+    : `"${provider.keyPrefix}"`;
+
+return `That doesn't look like a ${provider.name} key — they start with ${prefixes}.`;
 };
 
 /**
